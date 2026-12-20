@@ -8,6 +8,7 @@ using HollowLiving.SaveSystem;
 using HollowLiving.Voice;
 using HollowLiving.AI;
 using UnityEngine;
+using Random = UnityEngine.Random;
 
 namespace HollowLiving.Simulation
 {
