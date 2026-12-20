@@ -2,6 +2,7 @@ using System.Collections;
 using HollowLiving.AI.Memory;
 using HollowLiving.AI.Providers;
 using HollowLiving.Core;
+using HollowLiving.Diagnostics;
 using HollowLiving.Simulation;
 using HollowLiving.Voice;
 using UnityEngine;
@@ -28,6 +29,13 @@ namespace HollowLiving.AI
         {
             providers = GetComponent<AIProviderManager>(); companion = GetComponent<CompanionDirector>();
             world = GetComponent<ApartmentWorld>(); speech = GetComponent<SpeechOutput>(); memory = new MemoryVault();
+        }
+        private IEnumerator Start()
+        {
+            yield return null;
+            BootDebugOverlay.MarkStage("Loading local conversation memory");
+            try { memory.Load(); }
+            catch (System.Exception e) { Debug.LogException(e, this); }
         }
         public void Submit(string text)
         {

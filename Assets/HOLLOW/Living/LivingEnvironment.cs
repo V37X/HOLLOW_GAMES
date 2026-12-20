@@ -1,5 +1,8 @@
+using System;
+using System.Collections;
 using System.Collections.Generic;
 using HollowLiving.Core;
+using HollowLiving.Diagnostics;
 using UnityEngine;
 
 namespace HollowLiving.Living
@@ -12,13 +15,19 @@ namespace HollowLiving.Living
         private GameObject view;
         private readonly List<Mesh> meshes=new List<Mesh>();
         private int lastLocation=-1,lastTime=-1;
-        private void Start()
+        private IEnumerator Start()
         {
-            world=GetComponent<ApartmentWorld>(); world.PlanChanged+=Refresh;
-            eye=Camera.main;
-            foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if(light.type==LightType.Directional) { sun=light; break; }
-            Refresh();
+            yield return null;
+            BootDebugOverlay.MarkStage("Preparing apartment environment");
+            try
+            {
+                world=GetComponent<ApartmentWorld>(); world.PlanChanged+=Refresh;
+                eye=Camera.main;
+                foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if(light.type==LightType.Directional) { sun=light; break; }
+                Refresh();
+            }
+            catch (Exception e) { Debug.LogException(e, this); }
         }
         private void OnDestroy()
         {

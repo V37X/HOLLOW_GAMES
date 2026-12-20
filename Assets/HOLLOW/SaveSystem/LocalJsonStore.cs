@@ -11,7 +11,11 @@ namespace HollowLiving.SaveSystem
             string path = Path.Combine(Application.persistentDataPath, file);
             if (!File.Exists(path)) return create();
             try { return JsonUtility.FromJson<T>(File.ReadAllText(path)) ?? create(); }
-            catch (Exception) { return create(); }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return create();
+            }
         }
 
         public static void Write<T>(string file, T value, bool keepBackup = true) where T : class

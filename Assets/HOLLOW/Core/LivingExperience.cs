@@ -6,6 +6,7 @@ using HollowLiving.Builder;
 using HollowLiving.Furniture;
 using HollowLiving.Living;
 using HollowLiving.Simulation;
+using HollowLiving.Diagnostics;
 using HollowLiving.UI;
 using HollowLiving.Voice;
 using HollowLiving.VR;
@@ -39,6 +40,7 @@ namespace HollowLiving.Core
         private T ComponentOf<T>() where T:Component { return GetComponent<T>() ?? gameObject.AddComponent<T>(); }
         private void Awake()
         {
+            BootDebugOverlay.MarkStage("Initializing VR interaction and gameplay systems");
             world=ComponentOf<ApartmentWorld>(); furniture=ComponentOf<FurniturePlacementController>();
             furnitureUse=ComponentOf<FurnitureUse>(); furnitureUse.SetAim(aim); providers=ComponentOf<AIProviderManager>(); ComponentOf<SpeechOutput>();
             companion=ComponentOf<CompanionDirector>(); conversation=ComponentOf<ConversationController>(); voice=ComponentOf<VoiceInput>();
@@ -50,6 +52,7 @@ namespace HollowLiving.Core
             menuAction=new InputAction("Open home menu",InputActionType.Button,"<XRController>{LeftHand}/thumbstickClicked");
             menuAction.AddBinding("<Keyboard>/f1"); menuAction.AddBinding("<HandInteraction>{LeftHand}/pointerActivated"); menuAction.Enable();
             SetMode(Mode.Explore);
+            BootDebugOverlay.MarkStage("VR scene systems initialized");
         }
         private void Update()
         {

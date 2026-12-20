@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.IO;
+using HollowLiving.Diagnostics;
 using HollowLiving.Builder;
 using HollowLiving.Living;
 using HollowLiving.SaveSystem;
@@ -24,16 +26,34 @@ namespace HollowLiving.Core
             store = new ApartmentStore(Path.Combine(Application.persistentDataPath, "apartments"));
         }
 
-        private void Start()
+        private IEnumerator Start()
         {
-            if (!createStarterOnStart || Current != null) return;
+            if (!createStarterOnStart || Current != null) yield break;
+            yield return null;
+            BootDebugOverlay.MarkStage("Loading saved apartment");
             string lastId = PlayerPrefs.GetString("HollowLiving.LastApartment", "");
+            bool loaded = false;
             if (!string.IsNullOrEmpty(lastId))
             {
-                try { Load(lastId); return; }
-                catch (Exception e) { Debug.LogWarning("Could not load the last apartment: " + e.Message); }
+                try
+                {
+                    Load(lastId);
+                    loaded = true;
+                }
+                catch (Exception e) { Debug.LogException(e, this); }
             }
-            CreateStarter("Hollow Living");
+            if (loaded)
+            {
+                BootDebugOverlay.MarkStage("Saved apartment loaded");
+                yield break;
+            }
+            try
+            {
+                BootDebugOverlay.MarkStage("Creating starter apartment");
+                CreateStarter("Hollow Living");
+                BootDebugOverlay.MarkStage("Apartment ready");
+            }
+            catch (Exception e) { Debug.LogException(e, this); }
         }
 
         public void CreateStarter(string displayName)

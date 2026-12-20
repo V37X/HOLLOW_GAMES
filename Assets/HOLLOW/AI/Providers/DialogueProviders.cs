@@ -57,7 +57,18 @@ namespace HollowLiving.AI.Providers
                 yield return request.SendWebRequest();
                 if (request.result != UnityWebRequest.Result.Success) { complete(null, "Backend request failed."); yield break; }
                 Response response = null;
-                try { response = JsonUtility.FromJson<Response>(request.downloadHandler.text); } catch (Exception) { }
+                bool invalidResponse = false;
+                try { response = JsonUtility.FromJson<Response>(request.downloadHandler.text); }
+                catch (Exception e)
+                {
+                    Debug.LogException(e);
+                    invalidResponse = true;
+                }
+                if (invalidResponse)
+                {
+                    complete(null, "Invalid backend response.");
+                    yield break;
+                }
                 if (response == null || string.IsNullOrWhiteSpace(response.text)) { complete(null, "Invalid backend response."); yield break; }
                 complete(response.text, null);
             }

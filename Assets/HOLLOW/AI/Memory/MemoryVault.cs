@@ -16,6 +16,10 @@ namespace HollowLiving.AI.Memory
         public MemoryData Data { get; private set; }
         public MemoryVault()
         {
+            Data = new MemoryData();
+        }
+        public void Load()
+        {
             Data = LocalJsonStore.Read("memories.json", () => new MemoryData());
             if (Data.items == null) Data.items = new List<MemoryItem>();
         }

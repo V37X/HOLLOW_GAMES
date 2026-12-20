@@ -1,6 +1,9 @@
+using System;
+using System.Collections;
 using HollowLiving.Avatar;
 using HollowLiving.Builder;
 using HollowLiving.Core;
+using HollowLiving.Diagnostics;
 using HollowLiving.SaveSystem;
 using HollowLiving.Voice;
 using HollowLiving.AI;
@@ -23,19 +26,26 @@ namespace HollowLiving.Simulation
         public AvatarAppearance Appearance => appearance;
         public string Activity => activity;
 
-        private void Start()
+        private IEnumerator Start()
         {
-            world=GetComponent<ApartmentWorld>();
-            speech=GetComponent<SpeechOutput>();
-            appearance=LocalJsonStore.Read("companion.json",()=>new AvatarAppearance());
-            appearance.EnsureProfiles();
-            var root=new GameObject("Companion");
-            root.transform.SetParent(transform,false); root.transform.localPosition=new Vector3(1,.03f,1);
-            body=root.AddComponent<CharacterController>();
-            body.height=1.8f; body.radius=.22f; body.center=new Vector3(0,.9f,0);
-            avatar=root.AddComponent<CompanionAvatar>(); avatar.Configure(appearance);
-            UpdateBodySize(); nextDecision=Time.time+3;
-            world.PlanChanged+=OnPlanChanged;
+            yield return null;
+            BootDebugOverlay.MarkStage("Creating companion avatar");
+            try
+            {
+                world=GetComponent<ApartmentWorld>();
+                speech=GetComponent<SpeechOutput>();
+                appearance=LocalJsonStore.Read("companion.json",()=>new AvatarAppearance());
+                appearance.EnsureProfiles();
+                var root=new GameObject("Companion");
+                root.transform.SetParent(transform,false); root.transform.localPosition=new Vector3(1,.03f,1);
+                body=root.AddComponent<CharacterController>();
+                body.height=1.8f; body.radius=.22f; body.center=new Vector3(0,.9f,0);
+                avatar=root.AddComponent<CompanionAvatar>(); avatar.Configure(appearance);
+                UpdateBodySize(); nextDecision=Time.time+3;
+                world.PlanChanged+=OnPlanChanged;
+                BootDebugOverlay.MarkStage("Companion ready; boot complete");
+            }
+            catch (Exception e) { Debug.LogException(e, this); }
         }
         private void OnDestroy() { if(world!=null) world.PlanChanged-=OnPlanChanged; }
         private void OnPlanChanged()

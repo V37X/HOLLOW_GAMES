@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using HollowLiving.Diagnostics;
 using HollowLiving.SaveSystem;
 using UnityEngine;
 
@@ -7,14 +9,28 @@ namespace HollowLiving.AI.Providers
     public sealed class AIProviderManager : MonoBehaviour
     {
         public ProviderPreferences Preferences { get; private set; }
-        private void Awake()
+        private void Awake() { Preferences = new ProviderPreferences(); }
+
+        private IEnumerator Start()
         {
-            Preferences = LocalJsonStore.Read("providers.json", () => new ProviderPreferences());
-            var defaults = Resources.Load<TextAsset>("HollowProviders");
-            if (defaults != null)
+            yield return null;
+            BootDebugOverlay.MarkStage("Loading local AI preferences");
+            try
             {
-                var config = JsonUtility.FromJson<ProviderPreferences>(defaults.text);
-                if (config?.profiles != null) foreach (var profile in config.profiles) if (profile != null && Find(profile.id) == null) Configure(profile);
+                Preferences = LocalJsonStore.Read("providers.json", () => new ProviderPreferences());
+                var defaults = Resources.Load<TextAsset>("HollowProviders");
+                if (defaults != null)
+                {
+                    var config = JsonUtility.FromJson<ProviderPreferences>(defaults.text);
+                    if (config?.profiles != null)
+                        foreach (var profile in config.profiles)
+                            if (profile != null && Find(profile.id) == null) Configure(profile);
+                }
+            }
+            catch (Exception e)
+            {
+                Preferences = new ProviderPreferences();
+                Debug.LogException(e, this);
             }
         }
         public void Save() => LocalJsonStore.Write("providers.json", Preferences);

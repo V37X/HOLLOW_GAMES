@@ -1,3 +1,5 @@
+using System;
+using System.Collections;
 using UnityEngine;
 
 namespace HollowLiving.Voice
@@ -24,11 +26,16 @@ namespace HollowLiving.Voice
             public Listener(SpeechOutput owner) : base("android.speech.tts.TextToSpeech$OnInitListener") { this.owner = owner; }
             public void onInit(int status) { owner.init = status; }
         }
-        private void Start()
+        private IEnumerator Start()
         {
-            using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
-            using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
-                tts = new AndroidJavaObject("android.speech.tts.TextToSpeech", activity, new Listener(this));
+            yield return null;
+            try
+            {
+                using (var player = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                using (var activity = player.GetStatic<AndroidJavaObject>("currentActivity"))
+                    tts = new AndroidJavaObject("android.speech.tts.TextToSpeech", activity, new Listener(this));
+            }
+            catch (Exception e) { Debug.LogException(e, this); }
         }
         private void OnDestroy() { if (tts != null) { tts.Call<int>("stop"); tts.Call("shutdown"); tts.Dispose(); } }
 #endif
