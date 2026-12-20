@@ -14,6 +14,7 @@ public static class BuildQuest
     private const string ScenePath = "Assets/Scenes/HOLLOW_LIVING.unity";
     private const string OutputPath = "Builds/HOLLOW_LIVING_Quest3S.apk";
     private const string XRSettingsFolder = "Assets/XR/Settings";
+    private const string MetaQuestFeatureId = "com.unity.openxr.feature.metaquest";
 
     public static void BuildAPK()
     {
@@ -69,7 +70,11 @@ public static class BuildQuest
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.stereoRenderingPath = StereoRenderingPath.SinglePass;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
-        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.Vulkan });
+        PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[]
+        {
+            UnityEngine.Rendering.GraphicsDeviceType.Vulkan,
+            UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3
+        });
     }
 
     private static void ConfigureRendering()
@@ -157,33 +162,25 @@ public static class BuildQuest
                 && method.GetParameters()[0].ParameterType == typeof(BuildTargetGroup));
         if (refresh == null) throw new InvalidOperationException("OpenXR feature discovery is unavailable.");
         refresh.Invoke(null, new object[] { BuildTargetGroup.Android });
-        var settingsType = FindType("UnityEngine.XR.OpenXR.OpenXRSettings");
-        var getSettings = settingsType?.GetMethods(BindingFlags.Public | BindingFlags.Static)
-            .FirstOrDefault(method => method.Name == "GetSettingsForBuildTargetGroup"
-                && method.GetParameters().Length == 1
-                && method.GetParameters()[0].ParameterType == typeof(BuildTargetGroup));
-        var settings = getSettings?.Invoke(null, new object[] { BuildTargetGroup.Android });
-        if (settings == null) throw new InvalidOperationException("OpenXR Android settings are unavailable.");
-        var getFeatures = settings.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(method => method.Name == "GetFeatures" && method.GetParameters().Length == 0);
-        var features = getFeatures?.Invoke(settings, null) as System.Collections.IEnumerable;
-        var found = false;
-        if (features != null)
-        {
-            foreach (var feature in features)
-            {
-                if (feature == null) continue;
-                string featureName = feature.GetType().Name;
-                if (featureName != "MetaQuestFeature" && featureName != "MetaQuestTouchPlusControllerProfile" && featureName != "HandInteractionProfile") continue;
-                var enabled = feature.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
-                enabled?.SetValue(feature, true);
-                EditorUtility.SetDirty((UnityEngine.Object)feature);
-                if (featureName == "MetaQuestFeature") found = true;
-            }
-        }
-        if (!found) throw new InvalidOperationException("Meta Quest Support was not found in the installed OpenXR feature set.");
-        EditorUtility.SetDirty((UnityEngine.Object)settings);
+        var getFeature = helpers.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .FirstOrDefault(method => method.Name == "GetFeatureWithIdForBuildTarget"
+                && method.GetParameters().Length == 2
+                && method.GetParameters()[0].ParameterType == typeof(BuildTargetGroup)
+                && method.GetParameters()[1].ParameterType == typeof(string));
+        if (getFeature == null) throw new InvalidOperationException("OpenXR feature lookup by ID is unavailable.");
+        var feature = getFeature.Invoke(null, new object[] { BuildTargetGroup.Android, MetaQuestFeatureId });
+        if (feature == null) throw new InvalidOperationException("Meta Quest Support was not found in the installed OpenXR feature set.");
+
+        var enabled = feature.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
+        if (enabled == null || !enabled.CanRead || !enabled.CanWrite || enabled.PropertyType != typeof(bool))
+            throw new InvalidOperationException("Meta Quest Support does not expose a writable enabled setting.");
+        enabled.SetValue(feature, true);
+        if (!(bool)enabled.GetValue(feature))
+            throw new InvalidOperationException("Meta Quest Support could not be enabled for Android.");
+
+        EditorUtility.SetDirty((UnityEngine.Object)feature);
         AssetDatabase.SaveAssets();
+        Debug.Log("[BuildQuest] Enabled OpenXR Meta Quest Support for Android.");
     }
 
     [MenuItem("HOLLOW LIVING/Prepare VR Scene")]
@@ -199,6 +196,8 @@ public static class BuildQuest
     {
         var others = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToArray();
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(others).ToArray();
+        if (!EditorBuildSettings.scenes.Any(scene => scene.path == ScenePath && scene.enabled))
+            throw new InvalidOperationException("HOLLOW_LIVING VR scene was not enabled in EditorBuildSettings.");
     }
 
     private static void CreateScene()
