@@ -39,6 +39,7 @@ namespace HollowLiving.Core
         private T ComponentOf<T>() where T:Component { return GetComponent<T>() ?? gameObject.AddComponent<T>(); }
         private void Awake()
         {
+            BootDiagnostics.SetStep("Wiring living experience components");
             world=ComponentOf<ApartmentWorld>(); furniture=ComponentOf<FurniturePlacementController>();
             furnitureUse=ComponentOf<FurnitureUse>(); furnitureUse.SetAim(aim); providers=ComponentOf<AIProviderManager>(); ComponentOf<SpeechOutput>();
             companion=ComponentOf<CompanionDirector>(); conversation=ComponentOf<ConversationController>(); voice=ComponentOf<VoiceInput>();
@@ -50,6 +51,7 @@ namespace HollowLiving.Core
             menuAction=new InputAction("Open home menu",InputActionType.Button,"<XRController>{LeftHand}/thumbstickClicked");
             menuAction.AddBinding("<Keyboard>/f1"); menuAction.AddBinding("<HandInteraction>{LeftHand}/pointerActivated"); menuAction.Enable();
             SetMode(Mode.Explore);
+            BootDiagnostics.SetStep("Living experience initialized");
         }
         private void Update()
         {

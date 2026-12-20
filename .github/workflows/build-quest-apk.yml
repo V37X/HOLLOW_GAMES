@@ -4,9 +4,22 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      boot_scene:
+        description: Scene to build for Quest startup diagnostics
+        required: true
+        type: choice
+        options:
+          - full
+          - lightweight
+        default: full
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-quest-apk:
@@ -15,15 +28,25 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+      - name: Cache Unity, package, and Gradle data
+        uses: actions/cache@v4
+        with:
+          path: |
+            Library
+            Packages
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: unity-${{ runner.os }}-6000.7.0f1-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
       - name: Build with Unity
         uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          QUEST_BOOT_SCENE: ${{ github.event_name == 'workflow_dispatch' && inputs.boot_scene == 'lightweight' && 'lightweight' || 'full' }}
         with:
           projectPath: .
-          unityVersion: 6000.7.1f1
+          unityVersion: 6000.7.0f1
           targetPlatform: Android
           buildMethod: BuildQuest.BuildAPK
       - name: Save APK as downloadable artifact

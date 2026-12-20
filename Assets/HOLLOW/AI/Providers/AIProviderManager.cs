@@ -1,5 +1,6 @@
 using System;
 using HollowLiving.SaveSystem;
+using HollowLiving.VR;
 using UnityEngine;
 
 namespace HollowLiving.AI.Providers
@@ -9,6 +10,7 @@ namespace HollowLiving.AI.Providers
         public ProviderPreferences Preferences { get; private set; }
         private void Awake()
         {
+            BootDiagnostics.SetStep("Loading AI provider settings");
             Preferences = LocalJsonStore.Read("providers.json", () => new ProviderPreferences());
             var defaults = Resources.Load<TextAsset>("HollowProviders");
             if (defaults != null)
@@ -16,6 +18,7 @@ namespace HollowLiving.AI.Providers
                 var config = JsonUtility.FromJson<ProviderPreferences>(defaults.text);
                 if (config?.profiles != null) foreach (var profile in config.profiles) if (profile != null && Find(profile.id) == null) Configure(profile);
             }
+            BootDiagnostics.SetStep("AI provider settings ready");
         }
         public void Save() => LocalJsonStore.Write("providers.json", Preferences);
         public void SetRemoteConsent(bool allowed) { Preferences.allowRemote = allowed; Save(); }

@@ -1,9 +1,10 @@
+using HollowLiving.AI;
 using HollowLiving.Avatar;
 using HollowLiving.Builder;
 using HollowLiving.Core;
 using HollowLiving.SaveSystem;
 using HollowLiving.Voice;
-using HollowLiving.AI;
+using HollowLiving.VR;
 using UnityEngine;
 
 namespace HollowLiving.Simulation
@@ -25,6 +26,7 @@ namespace HollowLiving.Simulation
 
         private void Start()
         {
+            BootDiagnostics.SetStep("Initializing companion avatar");
             world=GetComponent<ApartmentWorld>();
             speech=GetComponent<SpeechOutput>();
             appearance=LocalJsonStore.Read("companion.json",()=>new AvatarAppearance());
@@ -36,6 +38,7 @@ namespace HollowLiving.Simulation
             avatar=root.AddComponent<CompanionAvatar>(); avatar.Configure(appearance);
             UpdateBodySize(); nextDecision=Time.time+3;
             world.PlanChanged+=OnPlanChanged;
+            BootDiagnostics.SetStep("Companion avatar ready");
         }
         private void OnDestroy() { if(world!=null) world.PlanChanged-=OnPlanChanged; }
         private void OnPlanChanged()

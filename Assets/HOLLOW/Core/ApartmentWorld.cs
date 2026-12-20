@@ -3,6 +3,7 @@ using System.IO;
 using HollowLiving.Builder;
 using HollowLiving.Living;
 using HollowLiving.SaveSystem;
+using HollowLiving.VR;
 using UnityEngine;
 
 namespace HollowLiving.Core
@@ -26,14 +27,25 @@ namespace HollowLiving.Core
 
         private void Start()
         {
-            if (!createStarterOnStart || Current != null) return;
+            BootDiagnostics.SetStep("Loading or creating apartment");
+            if (!createStarterOnStart || Current != null)
+            {
+                BootDiagnostics.SetStep("Apartment world ready");
+                return;
+            }
             string lastId = PlayerPrefs.GetString("HollowLiving.LastApartment", "");
             if (!string.IsNullOrEmpty(lastId))
             {
-                try { Load(lastId); return; }
+                try
+                {
+                    Load(lastId);
+                    BootDiagnostics.SetStep("Apartment world ready");
+                    return;
+                }
                 catch (Exception e) { Debug.LogWarning("Could not load the last apartment: " + e.Message); }
             }
             CreateStarter("Hollow Living");
+            BootDiagnostics.SetStep("Apartment world ready");
         }
 
         public void CreateStarter(string displayName)
