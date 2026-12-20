@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using HollowLiving.Core;
+using HollowLiving.VR;
 using UnityEngine;
 
 namespace HollowLiving.Living
@@ -14,11 +15,13 @@ namespace HollowLiving.Living
         private int lastLocation=-1,lastTime=-1;
         private void Start()
         {
+            BootDiagnostics.SetStep("Building apartment environment");
             world=GetComponent<ApartmentWorld>(); world.PlanChanged+=Refresh;
             eye=Camera.main;
             foreach(var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 if(light.type==LightType.Directional) { sun=light; break; }
             Refresh();
+            BootDiagnostics.SetStep("Apartment environment ready");
         }
         private void OnDestroy()
         {

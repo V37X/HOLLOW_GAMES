@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 public static class BuildQuest
 {
     private const string ScenePath = "Assets/Scenes/HOLLOW_LIVING.unity";
+    private const string DiagnosticScenePath = "Assets/Scenes/QuestBootDiagnostic.unity";
     private const string OutputPath = "Builds/HOLLOW_LIVING_Quest3S.apk";
     private const string XRSettingsFolder = "Assets/XR/Settings";
 
@@ -19,20 +20,33 @@ public static class BuildQuest
     {
         try
         {
+            bool lightweightBoot = string.Equals(
+                Environment.GetEnvironmentVariable("QUEST_BOOT_SCENE"),
+                "lightweight",
+                StringComparison.OrdinalIgnoreCase);
             Debug.Log("[BuildQuest] Configuring Android Player settings...");
             ConfigureAndroid();
             Debug.Log("[BuildQuest] Configuring Android OpenXR loader and Meta Quest feature...");
             ConfigureOpenXR();
-            Debug.Log("[BuildQuest] Creating HOLLOW_LIVING VR scene...");
-            CreateScene();
-            SetMainScene();
+            if (lightweightBoot)
+            {
+                Debug.Log("[BuildQuest] Creating lightweight Quest boot diagnostic scene...");
+                CreateDiagnosticScene();
+                SetMainScene(DiagnosticScenePath);
+            }
+            else
+            {
+                Debug.Log("[BuildQuest] Creating HOLLOW_LIVING VR scene...");
+                CreateScene();
+                SetMainScene(ScenePath);
+            }
             AssetDatabase.SaveAssets();
 
             Debug.Log("[BuildQuest] Starting Android ARM64 IL2CPP APK build...");
             Directory.CreateDirectory("Builds");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { ScenePath },
+                scenes = new[] { lightweightBoot ? DiagnosticScenePath : ScenePath },
                 locationPathName = OutputPath,
                 target = BuildTarget.Android,
                 options = BuildOptions.None
@@ -67,6 +81,7 @@ public static class BuildQuest
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.hollowliving.quest");
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.colorSpace = ColorSpace.Linear;
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Low);
         PlayerSettings.stereoRenderingPath = StereoRenderingPath.SinglePass;
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { UnityEngine.Rendering.GraphicsDeviceType.Vulkan });
@@ -191,14 +206,14 @@ public static class BuildQuest
     {
         if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         CreateScene();
-        SetMainScene();
+        SetMainScene(ScenePath);
         AssetDatabase.SaveAssets();
     }
 
-    private static void SetMainScene()
+    private static void SetMainScene(string scenePath)
     {
-        var others = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToArray();
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }.Concat(others).ToArray();
+        var others = EditorBuildSettings.scenes.Where(s => s.path != scenePath).ToArray();
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) }.Concat(others).ToArray();
     }
 
     private static void CreateScene()
@@ -211,6 +226,7 @@ public static class BuildQuest
             bool ready = loaded.GetRootGameObjects().Any(root =>
                 root.GetComponentInChildren<HollowLiving.Core.LivingExperience>(true) != null);
             if (!ready) throw new InvalidOperationException("Existing HOLLOW_LIVING scene lacks LivingExperience. Preserve and update it before building.");
+            EnsureBootDebugOverlay(loaded);
             Debug.Log("[BuildQuest] Preserving existing scene: " + ScenePath);
             return;
         }
@@ -235,6 +251,7 @@ public static class BuildQuest
         cameraObject.transform.localPosition = new Vector3(0, 1.65f, -2.5f);
         AddComponent(cameraObject, "UnityEngine.Camera");
         cameraObject.AddComponent<AudioListener>();
+        cameraObject.AddComponent<HollowLiving.VR.BootDebugOverlay>();
         cameraObject.AddComponent<HollowLiving.VR.TrackedDevicePose>().Configure(HollowLiving.VR.TrackedDevicePose.Device.Head);
         SetMember(xrOrigin, "Camera", cameraObject.GetComponent<Camera>());
         SetMember(xrOrigin, "CameraFloorOffsetObject", offset);
@@ -259,6 +276,44 @@ public static class BuildQuest
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("[BuildQuest] Scene saved: " + ScenePath);
+    }
+
+    private static void CreateDiagnosticScene()
+    {
+        if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
+        {
+            Directory.CreateDirectory("Assets/Scenes");
+            AssetDatabase.Refresh();
+        }
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        RenderSettings.ambientLight = new Color(0.48f, 0.52f, 0.6f);
+        var origin = new GameObject("XR Origin (Boot Diagnostic)");
+        var xrOrigin = AddComponent(origin, "Unity.XR.CoreUtils.XROrigin");
+        if (xrOrigin == null) throw new InvalidOperationException("XROrigin is unavailable for the lightweight boot scene.");
+        var cameraObject = new GameObject("Main Camera");
+        cameraObject.tag = "MainCamera";
+        cameraObject.transform.SetParent(origin.transform, false);
+        cameraObject.AddComponent<Camera>();
+        cameraObject.AddComponent<AudioListener>();
+        cameraObject.AddComponent<HollowLiving.VR.BootDebugOverlay>();
+        SetMember(xrOrigin, "Camera", cameraObject.GetComponent<Camera>());
+        EditorSceneManager.SaveScene(scene, DiagnosticScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[BuildQuest] Lightweight diagnostic scene saved: " + DiagnosticScenePath);
+    }
+
+    private static void EnsureBootDebugOverlay(Scene scene)
+    {
+        var camera = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<Camera>(true))
+            .FirstOrDefault(candidate => candidate.CompareTag("MainCamera"));
+        if (camera == null)
+            throw new InvalidOperationException("The HOLLOW_LIVING scene has no MainCamera for the boot debug overlay.");
+        if (camera.GetComponent<HollowLiving.VR.BootDebugOverlay>() == null)
+            camera.gameObject.AddComponent<HollowLiving.VR.BootDebugOverlay>();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
     }
 
     private static GameObject CreateController(Transform parent, string name, Vector3 localPosition)
