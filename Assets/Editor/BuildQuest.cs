@@ -165,8 +165,22 @@ public static class BuildQuest
         var settings = getSettings?.Invoke(null, new object[] { BuildTargetGroup.Android });
         if (settings == null) throw new InvalidOperationException("OpenXR Android settings are unavailable.");
         var getFeatures = settings.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(method => method.Name == "GetFeatures" && method.GetParameters().Length == 0);
-        var features = getFeatures?.Invoke(settings, null) as System.Collections.IEnumerable;
+            .FirstOrDefault(method => method.Name == "GetFeatures"
+                && method.GetParameters().Length == 0
+                && !method.ContainsGenericParameters);
+        if (getFeatures == null)
+        {
+            var genericGetFeatures = settings.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .FirstOrDefault(method => method.Name == "GetFeatures"
+                    && method.GetParameters().Length == 0
+                    && method.IsGenericMethodDefinition);
+            var openXRFeatureType = FindType("UnityEngine.XR.OpenXR.Features.OpenXRFeature");
+            if (genericGetFeatures != null && openXRFeatureType != null)
+                getFeatures = genericGetFeatures.MakeGenericMethod(openXRFeatureType);
+        }
+        if (getFeatures == null)
+            throw new InvalidOperationException("OpenXR feature enumeration is unavailable.");
+        var features = getFeatures.Invoke(settings, null) as System.Collections.IEnumerable;
         var found = false;
         if (features != null)
         {
