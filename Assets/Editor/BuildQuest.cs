@@ -151,11 +151,17 @@ public static class BuildQuest
     private static void TryEnableMetaQuestFeature()
     {
         var helpers = FindType("UnityEditor.XR.OpenXR.Features.FeatureHelpers");
-        var refresh = helpers?.GetMethod("RefreshFeatures", BindingFlags.Public | BindingFlags.Static);
+        var refresh = helpers?.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .FirstOrDefault(method => method.Name == "RefreshFeatures"
+                && method.GetParameters().Length == 1
+                && method.GetParameters()[0].ParameterType == typeof(BuildTargetGroup));
         if (refresh == null) throw new InvalidOperationException("OpenXR feature discovery is unavailable.");
         refresh.Invoke(null, new object[] { BuildTargetGroup.Android });
         var settingsType = FindType("UnityEngine.XR.OpenXR.OpenXRSettings");
-        var getSettings = settingsType?.GetMethod("GetSettingsForBuildTargetGroup", BindingFlags.Public | BindingFlags.Static);
+        var getSettings = settingsType?.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            .FirstOrDefault(method => method.Name == "GetSettingsForBuildTargetGroup"
+                && method.GetParameters().Length == 1
+                && method.GetParameters()[0].ParameterType == typeof(BuildTargetGroup));
         var settings = getSettings?.Invoke(null, new object[] { BuildTargetGroup.Android });
         if (settings == null) throw new InvalidOperationException("OpenXR Android settings are unavailable.");
         var features = settings.GetType().GetMethod("GetFeatures", Type.EmptyTypes)?.Invoke(settings, null) as System.Collections.IEnumerable;
