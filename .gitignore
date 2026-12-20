@@ -1,0 +1,23 @@
+# Unity generated and machine-local files
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Bb]uilds/
+.vs/
+.gradle/
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svclog
+*.apk
+*.aab
+*.keystore
+*.jks
+.DS_Store
+Thumbs.db
