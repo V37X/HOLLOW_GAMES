@@ -180,21 +180,23 @@ public static class BuildQuest
         var settings = getSettings?.Invoke(null, new object[] { BuildTargetGroup.Android });
         if (settings == null) throw new InvalidOperationException("OpenXR Android settings are unavailable.");
         var getFeatures = settings.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(method => method.Name == "GetFeatures" && method.GetParameters().Length == 0);
-        var features = getFeatures?.Invoke(settings, null) as System.Collections.IEnumerable;
+            .FirstOrDefault(method => method.Name == "GetFeatures"
+                && method.GetParameters().Length == 0
+                && !method.ContainsGenericParameters
+                && typeof(System.Collections.IEnumerable).IsAssignableFrom(method.ReturnType));
+        if (getFeatures == null) throw new InvalidOperationException("OpenXR settings feature enumeration API is unavailable.");
+        var features = getFeatures.Invoke(settings, null) as System.Collections.IEnumerable;
+        if (features == null) throw new InvalidOperationException("OpenXR settings returned no feature collection.");
         var found = false;
-        if (features != null)
+        foreach (var feature in features)
         {
-            foreach (var feature in features)
-            {
-                if (feature == null) continue;
-                string featureName = feature.GetType().Name;
-                if (featureName != "MetaQuestFeature" && featureName != "MetaQuestTouchPlusControllerProfile" && featureName != "HandInteractionProfile") continue;
-                var enabled = feature.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
-                enabled?.SetValue(feature, true);
-                EditorUtility.SetDirty((UnityEngine.Object)feature);
-                if (featureName == "MetaQuestFeature") found = true;
-            }
+            if (feature == null) continue;
+            string featureName = feature.GetType().Name;
+            if (featureName != "MetaQuestFeature" && featureName != "MetaQuestTouchPlusControllerProfile" && featureName != "HandInteractionProfile") continue;
+            var enabled = feature.GetType().GetProperty("enabled", BindingFlags.Public | BindingFlags.Instance);
+            enabled?.SetValue(feature, true);
+            EditorUtility.SetDirty((UnityEngine.Object)feature);
+            if (featureName == "MetaQuestFeature") found = true;
         }
         if (!found) throw new InvalidOperationException("Meta Quest Support was not found in the installed OpenXR feature set.");
         EditorUtility.SetDirty((UnityEngine.Object)settings);
