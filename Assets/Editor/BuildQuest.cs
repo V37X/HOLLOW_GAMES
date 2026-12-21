@@ -165,7 +165,9 @@ public static class BuildQuest
         var settings = getSettings?.Invoke(null, new object[] { BuildTargetGroup.Android });
         if (settings == null) throw new InvalidOperationException("OpenXR Android settings are unavailable.");
         var getFeatures = settings.GetType().GetMethods(BindingFlags.Public | BindingFlags.Instance)
-            .FirstOrDefault(method => method.Name == "GetFeatures" && method.GetParameters().Length == 0);
+            .FirstOrDefault(method => method.Name == "GetFeatures"
+                && method.GetParameters().Length == 0
+                && !method.ContainsGenericParameters);
         var features = getFeatures?.Invoke(settings, null) as System.Collections.IEnumerable;
         var found = false;
         if (features != null)
